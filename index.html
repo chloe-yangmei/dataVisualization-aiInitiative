@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI国际倡议/宣言/框架全球参与可视化</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          screens: {
+            'tw1200': '1200px',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', 'Source Han Sans', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+      background-color: #0F121C;
+      min-height: 100vh;
+    }
+
+    .map-container {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #map {
+      flex: 1;
+      width: 100%;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 3px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      background: #4fc3f7;
+      border-radius: 50%;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(79, 195, 247, 0.5);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      background: #4fc3f7;
+      border-radius: 50%;
+      cursor: pointer;
+      border: none;
+      box-shadow: 0 0 10px rgba(79, 195, 247, 0.5);
+    }
+
+    .card {
+      transition: all 0.3s ease;
+    }
+
+    .card:hover {
+      border-color: #4299E1;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      transform: translateY(-4px);
+    }
+
+    .principles-content {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .principles-content:hover {
+      -webkit-line-clamp: unset;
+    }
+
+    .loading {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 100;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- 地图模块 -->
+  <div class="map-container bg-[#0d1117]">
+    <!-- 头部 -->
+    <div class="bg-[#0f172a]/90 px-5 py-4 text-center">
+      <h1 class="text-white text-xl font-semibold">AI国际人工智能治理倡议/宣言/框架全球参与可视化</h1>
+      <div class="text-[#4fc3f7] text-lg mt-1">截止 <span id="current-year">2017</span> 年累计参与情况</div>
+    </div>
+    <!-- 地图 -->
+    <div id="map"></div>
+    <!-- 时间轴 -->
+    <div class="bg-[#0f172a]/90 px-5 py-4 border-t border-[rgba(79,195,247,0.2)]">
+      <div class="text-[rgba(255,255,255,0.7)] text-sm mb-2 text-center">拖动滑块选择年份，查看各国累计参与人工智能治理倡议/宣言/框架数量</div>
+      <div class="flex items-center gap-4">
+        <span class="text-[#4fc3f7] text-sm font-bold w-12 text-center" id="year-min"></span>
+        <input type="range" id="year-slider" min="0" max="0" value="0" class="flex-1">
+        <span class="text-[#4fc3f7] text-sm font-bold w-12 text-center" id="year-max"></span>
+      </div>
+      <div class="flex justify-between mt-2" id="year-marks"></div>
+    </div>
+  </div>
+
+  <!-- 分隔线 -->
+  <div class="h-px bg-gradient-to-r from-transparent via-[#4299E1]/50 to-transparent my-8"></div>
+
+  <!-- 卡片模块 -->
+  <div class="max-w-7xl mx-auto px-6 pb-12">
+    <div class="text-center mb-8">
+      <h2 class="text-[#E2E8F0] text-2xl font-bold">全球AI国际倡议/宣言/框架详情一览</h2>
+      <p class="text-[#A0AEC0] text-sm mt-2">以下展示16项重要的AI国际倡议/宣言/框架的详细信息，点击"国家参与"可查看地图上的参与国家分布</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 tw1200:grid-cols-3 gap-y-8 gap-x-6" id="cards-container">
+      <!-- 卡片将通过JS动态渲染 -->
+    </div>
+  </div>
+
+  <!-- 加载提示 -->
+  <div class="loading text-[#4fc3f7]" id="loading">正在加载地图数据...</div>
+
+  <!-- ECharts -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+
+  <script>
+    // ===== 原始数据 =====
+    var rawData = [
+      { "序号": 1, "名称": "《阿西洛马人工智能原则》", "英文名": "Asilomar AI Principles", "发布主体": "未来生命研究所", "发布时间": "2017-08-17", "地域范围": "全球", "法律约束力": "无", "核心原则": "科研问题、伦理价值、长期问题三大类共23条原则；强调AI发展应服务于人类共同利益，确保人类对AI的控制权", "签署/参与方数量": "5720位业界人士", "链接": "https://futureoflife.org/open-letter/ai-principles/", "参与方": "个人签署", "类型": "个人" },
+      { "序号": 2, "名称": "《可信赖人工智能道德准则》", "英文名": "Ethics Guidelines for Trustworthy AI", "发布主体": "欧盟委员会", "发布时间": "2019-04-08", "地域范围": "欧盟", "法律约束力": "无", "核心原则": "合法、合乎伦理、稳健可靠三大特征；提出7个关键要求：人的能动性与监督、技术稳健性与安全性、隐私与数据治理、透明度、多样性非歧视与公平、社会与环境福祉、问责制", "签署/参与方数量": "欧盟层面文件", "链接": "https://digital-strategy.ec.europa.eu/en/library/ethics-guidelines-trustworthy-ai", "参与方": "奥地利、比利时、保加利亚、塞浦路斯、捷克、克罗地亚、丹麦、爱沙尼亚、芬兰、法国、德国、希腊、匈牙利、爱尔兰、意大利、拉脱维亚、罗马尼亚、立陶宛、卢森堡、马耳他、荷兰、波兰、葡萄牙、斯洛伐克、斯洛文尼亚、西班牙、瑞典", "类型": "国家" },
+      { "序号": 3, "名称": "全球人工智能伙伴关系", "英文名": "Global Partnership on Artificial Intelligence", "发布主体": "G7", "发布时间": "2020-06-15", "地域范围": "全球", "法律约束力": "无", "核心原则": "以人权、包容、多样性、创新和经济增长为基础，引导AI负责任发展", "签署/参与方数量": "25个成员", "链接": "https://gpai.ai/", "参与方": "阿根廷、澳大利亚、奥地利、比利时、巴西、加拿大、智利、哥伦比亚、哥斯达黎加、捷克、丹麦、爱沙尼亚、芬兰、法国、德国、希腊、匈牙利、冰岛、印度、爱尔兰、以色列、意大利、日本、韩国、拉脱维亚、立陶宛、卢森堡、马耳他、墨西哥、荷兰、新西兰、挪威、波兰、葡萄牙、沙特阿拉伯、塞内加尔、塞尔维亚、新加坡、斯洛伐克、斯洛文尼亚、西班牙、瑞典、瑞士、土耳其、英国、美国", "类型": "国家" },
+      { "序号": 4, "名称": "《卫生健康领域人工智能伦理与治理指南》", "英文名": "Ethics and governance of AI for health", "发布主体": "世界卫生组织", "发布时间": "2021-06-28", "地域范围": "全球", "法律约束力": "无", "核心原则": "在卫生健康领域确保AI伦理与治理", "签署/参与方数量": "WHO成员国", "链接": "https://www.who.int/publications/i/item/9789240029200", "参与方": "阿富汗、阿尔巴尼亚、阿尔及利亚、安道尔、安哥拉、安提瓜和巴布达、阿根廷、亚美尼亚、澳大利亚、奥地利、阿塞拜疆、巴哈马、巴林、孟加拉国、巴巴多斯、白俄罗斯、比利时、伯利兹、贝宁、不丹、玻利维亚、波斯尼亚和黑塞哥维那、博茨瓦纳、巴西、文莱、保加利亚、布基纳法索、布隆迪、佛得角、柬埔寨、喀麦隆、加拿大、中非共和国、乍得、智利、中国、哥伦比亚、科摩罗、刚果、库克群岛、哥斯达黎加、科特迪瓦、克罗地亚、古巴、塞浦路斯、捷克、朝鲜、刚果民主共和国、丹麦、吉布提、多米尼克、多米尼加共和国、厄瓜多尔、埃及、萨尔瓦多、赤道几内亚、厄立特里亚、爱沙尼亚、斯威士兰、埃塞俄比亚、斐济、芬兰、法国、加蓬、冈比亚、格鲁吉亚、德国、加纳、希腊、格林纳达、危地马拉、几内亚、几内亚比绍、圭亚那、海地、洪都拉斯、匈牙利、冰岛、印度、印度尼西亚、伊朗、伊拉克、爱尔兰、以色列、意大利、牙买加、日本、约旦、哈萨克斯坦、肯尼亚、基里巴斯、科威特、吉尔吉斯斯坦、老挝、拉脱维亚、黎巴嫩、莱索托、利比里亚、利比亚、立陶宛、卢森堡、马达加斯加、马拉维、马来西亚、马尔代夫、马里、马耳他、马绍尔群岛、毛里塔尼亚、毛里求斯、墨西哥、密克罗尼西亚、摩尔多瓦、摩纳哥、蒙古、黑山、摩洛哥、莫桑比克、缅甸、纳米比亚、瑙鲁、尼泊尔、荷兰、新西兰、尼加拉瓜、尼日尔、尼日利亚、纽埃、北马其顿、挪威、阿曼、巴基斯坦、帕劳、巴拿马、巴布亚新几内亚、巴拉圭、秘鲁、菲律宾、波兰、葡萄牙、卡塔尔、罗马尼亚、俄罗斯、卢旺达、圣基茨和尼维斯、圣卢西亚、圣文森特和格林纳丁斯、萨摩亚、圣马力诺、圣多美和普林西比、沙特阿拉伯、塞内加尔、塞尔维亚、塞舌尔、塞拉利昂、新加坡、斯洛伐克、斯洛文尼亚、所罗门群岛、索马里、南非、南苏丹、西班牙、斯里兰卡、苏丹、苏里南、瑞典、瑞士、叙利亚、塔吉克斯坦、泰国、东帝汶、多哥、汤加、特立尼达和多巴哥、突尼斯、土耳其、土库曼斯坦、图瓦卢、乌干达、乌克兰、阿联酋、英国、坦桑尼亚、美国、乌拉圭、乌兹别克斯坦、瓦努阿图、委内瑞拉、越南、也门、赞比亚、津巴布韦", "类型": "国家" },
+      { "序号": 5, "名称": "《人工智能伦理问题建议书》", "英文名": "Recommendation on the Ethics of AI", "发布主体": "联合国教科文组织", "发布时间": "2021-11-17", "地域范围": "全球", "法律约束力": "无", "核心原则": "保护人权、透明度、问责制、环境可持续性；禁止AI用于大规模监视和社会评分；尊重人权、环保、多样性、和平与公正", "签署/参与方数量": "193个会员国", "链接": "https://www.unesco.org/en/artificial-intelligence/recommendation-ethics", "参与方": "阿富汗、阿尔巴尼亚、阿尔及利亚、安道尔、安哥拉、安提瓜和巴布达、阿根廷、亚美尼亚、澳大利亚、奥地利、阿塞拜疆、巴哈马、巴林、孟加拉国、巴巴多斯、白俄罗斯、比利时、伯利兹、贝宁、不丹、玻利维亚、波斯尼亚和黑塞哥维那、博茨瓦纳、巴西、文莱、保加利亚、布基纳法索、布隆迪、佛得角、柬埔寨、喀麦隆、加拿大、中非共和国、乍得、智利、中国、哥伦比亚、科摩罗、刚果、库克群岛、哥斯达黎加、科特迪瓦、克罗地亚、古巴、塞浦路斯、捷克、朝鲜、刚果民主共和国、丹麦、吉布提、多米尼克、多米尼加共和国、厄瓜多尔、埃及、萨尔瓦多、赤道几内亚、厄立特里亚、爱沙尼亚、斯威士兰、埃塞俄比亚、斐济、芬兰、法国、加蓬、冈比亚、格鲁吉亚、德国、加纳、希腊、格林纳达、危地马拉、几内亚、几内亚比绍、圭亚那、海地、洪都拉斯、匈牙利、冰岛、印度、印度尼西亚、伊朗、伊拉克、爱尔兰、以色列、意大利、牙买加、日本、约旦、哈萨克斯坦、肯尼亚、基里巴斯、科威特、吉尔吉斯斯坦、老挝、拉脱维亚、黎巴嫩、莱索托、利比里亚、利比亚、立陶宛、卢森堡、马达加斯加、马拉维、马来西亚、马尔代夫、马里、马耳他、马绍尔群岛、毛里塔尼亚、毛里求斯、墨西哥、密克罗尼西亚、摩尔多瓦、摩纳哥、蒙古、黑山、摩洛哥、莫桑比克、缅甸、纳米比亚、瑙鲁、尼泊尔、荷兰、新西兰、尼加拉瓜、尼日尔、尼日利亚、纽埃、北马其顿、挪威、阿曼、巴基斯坦、帕劳、巴拿马、巴布亚新几内亚、巴拉圭、秘鲁、菲律宾、波兰、葡萄牙、卡塔尔、韩国、罗马尼亚、俄罗斯、卢旺达、圣基茨和尼维斯、圣卢西亚、圣文森特和格林纳丁斯、萨摩亚、圣马力诺、圣多美和普林西比、沙特阿拉伯、塞内加尔、塞尔维亚、塞舌尔、塞拉利昂、新加坡、斯洛伐克、斯洛文尼亚、所罗门群岛、索马里、南非、南苏丹、西班牙、斯里兰卡、苏丹、苏里南、瑞典、瑞士、叙利亚、塔吉克斯坦、泰国、东帝汶、多哥、汤加、特立尼达和多巴哥、突尼斯、土耳其、土库曼斯坦、图瓦卢、乌干达、乌克兰、阿联酋、英国、坦桑尼亚、美国、乌拉圭、乌兹别克斯坦、瓦努阿图、委内瑞拉、越南、也门、赞比亚、津巴布韦", "类型": "国家" },
+      { "序号": 6, "名称": "《人工智能促进繁荣声明》", "英文名": "G7 Leaders' Statement on AI for Prosperity", "发布主体": "G7", "发布时间": "2023-05-03", "地域范围": "G7成员国", "法律约束力": "无", "核心原则": "以人为本、安全、负责任且可信赖的AI；强调AI对经济增长、社会福祉和应对全球挑战的作用", "签署/参与方数量": "7个成员国", "链接": "https://www.consilium.europa.eu/media/eeiniuqd/ai-en.pdf", "参与方": "美国、加拿大、法国、日本、德国、意大利、英国", "类型": "国家" },
+      { "序号": 7, "名称": "《布莱切利宣言》", "英文名": "The Bletchley Declaration", "发布主体": "全球AI安全峰会", "发布时间": "2023-11-01", "地域范围": "全球", "法律约束力": "无", "核心原则": "以人为本的AI发展理念；关注前沿AI模型的潜在风险；建立全球AI安全研究网络", "签署/参与方数量": "28个国家+欧盟", "链接": "https://www.gov.uk/government/publications/ai-safety-summit-2023-the-bletchley-declaration", "参与方": "巴西、法国、印度、爱尔兰、日本、肯尼亚、沙特阿拉伯、尼日利亚、阿联酋、中国、美国、英国、德国、以色列、加拿大、韩国、意大利、西班牙、土耳其、澳大利亚", "类型": "国家" },
+      { "序号": 8, "名称": "《人工智能与人权、民主和法治框架公约》", "英文名": "Council of Europe Framework Convention on AI", "发布主体": "欧洲委员会", "发布时间": "2024-05-17", "地域范围": "全球", "法律约束力": "有", "核心原则": "确保AI系统全生命周期中尊重人权、法治和民主法律标准", "签署/参与方数量": "46个成员国+欧盟", "链接": "https://www.coe.int/en/web/conventions/full-list?module=treaty-detail&treatynum=225", "参与方": "巴西、法国、印度、爱尔兰、日本、肯尼亚、沙特阿拉伯、尼日利亚、阿联酋、中国、美国、英国、德国、以色列、加拿大、韩国、意大利、西班牙、土耳其、澳大利亚", "类型": "国家" },
+      { "序号": 9, "名称": "《加强人工智能能力建设方面的国际合作决议》", "英文名": "Resolution on Strengthening International Cooperation on AI", "发布主体": "联合国大会", "发布时间": "2024-07-01", "地域范围": "全球", "法律约束力": "无", "核心原则": "以人为本、智能向善、造福人类；开放、公平、非歧视", "签署/参与方数量": "联合国成员", "链接": "https://mp.weixin.qq.com/s?__biz=MzU4MTI5MjE2MQ==&mid=2247499021&idx=1&sn=1713beffb8288c26fa30f6d71384cf64", "参与方": "阿富汗、阿尔巴尼亚、阿尔及利亚、安道尔、安哥拉、安提瓜和巴布达、阿根廷、亚美尼亚、澳大利亚、奥地利、阿塞拜疆、巴哈马、巴林、孟加拉国、巴巴多斯、白俄罗斯、比利时、伯利兹、贝宁、不丹、玻利维亚、波斯尼亚和黑塞哥维那、博茨瓦纳、巴西、文莱达鲁萨兰国、保加利亚、布基纳法索、布隆迪、柬埔寨、喀麦隆、加拿大、佛得角、中非共和国、乍得、智利、中国、哥伦比亚、科摩罗、刚果（共和国）、哥斯达黎加、科特迪瓦、克罗地亚、古巴、塞浦路斯、捷克、朝鲜、刚果民主共和国、丹麦、吉布提、多米尼克、多米尼加共和国、厄瓜多尔、埃及、萨尔瓦多、赤道几内亚、厄立特里亚、爱沙尼亚、斯威士兰、埃塞俄比亚、斐济、芬兰、法国、加蓬、冈比亚、格鲁吉亚、德国、加纳、希腊、格林纳达、危地马拉、几内亚、几内亚比绍、圭亚那、海地、洪都拉斯、匈牙利、冰岛、印度、印度尼西亚、伊朗、伊拉克、爱尔兰、以色列、意大利、牙买加、日本、约旦、哈萨克斯坦、肯尼亚、基里巴斯、科威特、吉尔吉斯斯坦、老挝、拉脱维亚、黎巴嫩、莱索托、利比里亚、利比亚、列支敦士登、立陶宛、卢森堡、马达加斯加、马拉维、马来西亚、马尔代夫、马里、马耳他、马绍尔群岛、毛里塔尼亚、毛里求斯、墨西哥、密克罗尼西亚、摩尔多瓦、摩纳哥、蒙古、黑山、摩洛哥、莫桑比克、缅甸、纳米比亚、瑙鲁、尼泊尔、荷兰、新西兰、尼加拉瓜、尼日尔、尼日利亚、北马其顿、挪威、阿曼、巴基斯坦、帕劳、巴拿马、巴布亚新几内亚、巴拉圭、秘鲁、菲律宾、波兰、葡萄牙、卡塔尔、韩国、罗马尼亚、俄罗斯、卢旺达、圣基茨和尼维斯、圣卢西亚、圣文森特和格林纳丁斯、萨摩亚、圣马力诺、圣多美和普林西比、沙特阿拉伯、塞内加尔、塞尔维亚、塞舌尔、塞拉利昂、新加坡、斯洛伐克、斯洛文尼亚、所罗门群岛、索马里、南非、南苏丹、西班牙、斯里兰卡、苏丹、苏里南、瑞典、瑞士、叙利亚、塔吉克斯坦、泰国、东帝汶、多哥、汤加、特立尼达和多巴哥、突尼斯、土耳其、土库曼斯坦、图瓦卢、乌干达、乌克兰、阿联酋、英国、坦桑尼亚、美国、乌拉圭、乌兹别克斯坦、瓦努阿图、委内瑞拉、越南、也门、赞比亚、津巴布韦", "类型": "国家" },
+      { "序号": 10, "名称": "《人工智能法案》", "英文名": "The EU Artificial Intelligence Act", "发布主体": "欧盟", "发布时间": "2024-08-01", "地域范围": "欧盟", "法律约束力": "有", "核心原则": "基于风险的分级管理方法；禁止不可接受的风险AI应用", "签署/参与方数量": "27个成员国", "链接": "https://artificialintelligenceact.eu/", "参与方": "奥地利、比利时、保加利亚、克罗地亚、塞浦路斯、捷克、丹麦、爱沙尼亚、芬兰、法国、德国、希腊、匈牙利、爱尔兰、意大利、拉脱维亚、立陶宛、卢森堡、马耳他、荷兰、波兰、葡萄牙、罗马尼亚、斯洛伐克、斯洛文尼亚、西班牙、瑞典", "类型": "国家" },
+      { "序号": 11, "名称": "《全球数字契约》", "英文名": "Global Digital Compact", "发布主体": "联合国", "发布时间": "2024-09-22", "地域范围": "全球", "法律约束力": "无", "核心原则": "建立开放、安全、公平的数字未来共同原则；推动数字技术服务于联合国17个可持续发展目标", "签署/参与方数量": "93个国家认可", "链接": "https://www.un.org/zh/node/223216", "参与方": "阿富汗、阿尔巴尼亚、阿尔及利亚、安道尔、安哥拉、安提瓜和巴布达、阿根廷、亚美尼亚、澳大利亚、奥地利、阿塞拜疆、巴哈马、巴林、孟加拉国、巴巴多斯、白俄罗斯、比利时、伯利兹、贝宁、不丹、玻利维亚、波斯尼亚和黑塞哥维那、博茨瓦纳、巴西、文莱达鲁萨兰国、保加利亚、布基纳法索、布隆迪、柬埔寨、喀麦隆、加拿大、佛得角、中非共和国、乍得、智利、中国、哥伦比亚、科摩罗、刚果（共和国）、哥斯达黎加、科特迪瓦、克罗地亚、古巴、塞浦路斯、捷克、朝鲜、刚果民主共和国、丹麦、吉布提、多米尼克、多米尼加共和国、厄瓜多尔、埃及、萨尔瓦多、赤道几内亚、厄立特里亚、爱沙尼亚、斯威士兰、埃塞俄比亚、斐济、芬兰、法国、加蓬、冈比亚、格鲁吉亚、德国、加纳、希腊、格林纳达、危地马拉、几内亚、几内亚比绍、圭亚那、海地、洪都拉斯、匈牙利、冰岛、印度、印度尼西亚、伊朗、伊拉克、爱尔兰、以色列、意大利、牙买加、日本、约旦、哈萨克斯坦、肯尼亚、基里巴斯、科威特、吉尔吉斯斯坦、老挝、拉脱维亚、黎巴嫩、莱索托、利比里亚、利比亚、列支敦士登、立陶宛、卢森堡、马达加斯加、马拉维、马来西亚、马尔代夫、马里、马耳他、马绍尔群岛、毛里塔尼亚、毛里求斯、墨西哥、密克罗尼西亚、摩尔多瓦、摩纳哥、蒙古、黑山、摩洛哥、莫桑比克、缅甸、纳米比亚、瑙鲁、尼泊尔、荷兰、新西兰、尼加拉瓜、尼日尔、尼日利亚、北马其顿、挪威、阿曼、巴基斯坦、帕劳、巴拿马、巴布亚新几内亚、巴拉圭、秘鲁、菲律宾、波兰、葡萄牙、卡塔尔、韩国、罗马尼亚、俄罗斯、卢旺达、圣基茨和尼维斯、圣卢西亚、圣文森特和格林纳丁斯、萨摩亚、圣马力诺、圣多美和普林西比、沙特阿拉伯、塞内加尔、塞尔维亚、塞舌尔、塞拉利昂、新加坡、斯洛伐克、斯洛文尼亚、所罗门群岛、索马里、南非、南苏丹、西班牙、斯里兰卡、苏丹、苏里南、瑞典、瑞士、叙利亚、塔吉克斯坦、泰国、东帝汶、多哥、汤加、特立尼达和多巴哥、突尼斯、土耳其、土库曼斯坦、图瓦卢、乌干达、乌克兰、阿联酋、英国、坦桑尼亚、美国、乌拉圭、乌兹别克斯坦、瓦努阿图、委内瑞拉、越南、也门、赞比亚、津巴布韦", "类型": "国家" },
+      { "序号": 12, "名称": "《人工智能能力建设普惠计划》", "英文名": "AI Capacity-Building Universal Plan", "发布主体": "中国", "发布时间": "2024-09-25", "地域范围": "全球", "法律约束力": "无", "核心原则": "提出10项中国行动，其中9项直接涉及对发展中国家AI能力建设的支持和援助", "签署/参与方数量": "中方倡议", "链接": "http://osh.china-consulate.gov.cn/chn/zyxxfb/202410/t20241029_11517727.htm", "参与方": "中国、赞比亚、老挝、巴西", "类型": "国家" },
+      { "序号": 13, "名称": "《关于发展包容、可持续的人工智能造福人类与地球的声明》", "英文名": "Declaration on Inclusive and Sustainable AI", "发布主体": "巴黎AI行动峰会", "发布时间": "2025-02-11", "地域范围": "全球", "法律约束力": "无", "核心原则": "开放、包容、透明、合乎道德、安全；促进AI可及性以减少数字鸿沟；加强AI治理协调", "签署/参与方数量": "60个签署方", "链接": "https://www.elysee.fr/en/emmanuel-macron/2025/02/11/statement-on-inclusive-and-sustainable-artificial-intelligence-for-people-and-the-planet", "参与方": "阿根廷、孟加拉国、巴巴多斯、贝宁、博茨瓦纳、布隆迪、佛得角、喀麦隆、加拿大、智利、哥伦比亚、科摩罗、刚果、科特迪瓦、克罗地亚、塞浦路斯、丹麦、埃及、埃塞俄比亚、法国、加蓬、冈比亚、德国、加纳、希腊、危地马拉、几内亚、几内亚比绍、海地、印度、印度尼西亚、爱尔兰、牙买加、南非、西班牙、约旦、肯尼亚、马达加斯加、马拉维、马绍尔群岛、毛里塔尼亚、摩尔多瓦、蒙古、摩洛哥、尼日尔、尼日利亚、挪威、帕劳、巴拿马、巴布亚新几内亚、葡萄牙、罗马尼亚、卢旺达、塞内加尔、塞舌尔、新加坡、斯洛文尼亚、斯里兰卡、坦桑尼亚、泰国、东帝汶、多哥、突尼斯、英国、乌拉圭、瓦努阿图、越南、赞比亚", "类型": "国家" },
+      { "序号": 14, "名称": "广岛AI进程（HAIP）之友小组", "英文名": "Hiroshima AI Process Friends Group", "发布主体": "G7", "发布时间": "2025-06-17", "地域范围": "全球", "法律约束力": "无", "核心原则": "推广安全、可靠、可信的先进AI系统；包含指导原则和国际行为准则", "签署/参与方数量": "56个国家和地区", "链接": "https://www.soumu.go.jp/", "参与方": "阿根廷、澳大利亚、奥地利、比利时、文莱、保加利亚、柬埔寨、加拿大、智利、哥伦比亚、哥斯达黎加、克罗地亚、塞浦路斯、捷克、丹麦、埃及、爱沙尼亚、芬兰、法国、德国、希腊、匈牙利、冰岛、印度、印度尼西亚、爱尔兰、以色列、意大利、日本、韩国、拉脱维亚、立陶宛、卢森堡、马来西亚、马耳他、墨西哥、荷兰、新西兰、尼日利亚、挪威、波兰、葡萄牙、罗马尼亚、塞尔维亚、新加坡、斯洛伐克、斯洛文尼亚、西班牙、瑞典、泰国、土耳其、阿联酋、英国、美国、越南", "类型": "国家" },
+      { "序号": 15, "名称": "《金砖国家领导人关于人工智能全球治理的声明》", "英文名": "BRICS Leaders' Declaration on AI Global Governance", "发布主体": "金砖国家峰会", "发布时间": "2025-07-06", "地域范围": "金砖成员国", "法律约束力": "无", "核心原则": "推动AI技术负责任开发、部署与应用；助力可持续发展和包容性增长；降低潜在风险", "签署/参与方数量": "金砖成员国", "链接": "https://www.fmprc.gov.cn/web/ziliao_674904/1179_674909/202507/t20250709_11668022.shtml", "参与方": "巴西、俄罗斯、印度、中国、南非、沙特阿拉伯、埃及、阿联酋、埃塞俄比亚、印度尼西亚、伊朗", "类型": "国家" },
+      { "序号": 16, "名称": "《亚太经合组织人工智能倡议（2026-2030）》", "英文名": "APEC AI Initiative (2026-2030)", "发布主体": "亚太经合组织", "发布时间": "2025-11-01", "地域范围": "亚太区域", "法律约束力": "无", "核心原则": "提升AI技术的安全性、可及性、可信性与可靠性；推动AI促进生产率提升和社会挑战应对", "签署/参与方数量": "21个成员经济体", "链接": "https://www.apec.org/meeting-papers/leaders-declarations/2025/2025-apec-leaders--gyeongju-declaration", "参与方": "澳大利亚、文莱、加拿大、智利、中国、印度尼西亚、日本、韩国、马来西亚、墨西哥、新西兰、巴布亚新几内亚、秘鲁、菲律宾、俄罗斯、新加坡、泰国、美国、越南", "类型": "国家" }
+    ];
+
+    // ===== 国家名称映射 =====
+    var countryNameMap = {
+      "中国": "China", "美国": "United States", "日本": "Japan", "韩国": "South Korea", "英国": "United Kingdom", "法国": "France", "德国": "Germany", "意大利": "Italy", "加拿大": "Canada", "澳大利亚": "Australia", "俄罗斯": "Russia", "印度": "India", "巴西": "Brazil", "南非": "South Africa", "阿根廷": "Argentina", "西班牙": "Spain", "葡萄牙": "Portugal", "荷兰": "Netherlands", "比利时": "Belgium", "卢森堡": "Luxembourg", "瑞士": "Switzerland", "奥地利": "Austria", "希腊": "Greece", "芬兰": "Finland", "瑞典": "Sweden", "挪威": "Norway", "丹麦": "Denmark", "冰岛": "Iceland", "爱尔兰": "Ireland", "波兰": "Poland", "捷克": "Czech Republic", "匈牙利": "Hungary", "斯洛伐克": "Slovakia", "斯洛文尼亚": "Slovenia", "克罗地亚": "Croatia", "塞尔维亚": "Serbia", "保加利亚": "Bulgaria", "罗马尼亚": "Romania", "乌克兰": "Ukraine", "白俄罗斯": "Belarus", "土耳其": "Turkey", "以色列": "Israel", "沙特阿拉伯": "Saudi Arabia", "阿联酋": "United Arab Emirates", "卡塔尔": "Qatar", "科威特": "Kuwait", "阿曼": "Oman", "巴林": "Bahrain", "印度尼西亚": "Indonesia", "马来西亚": "Malaysia", "泰国": "Thailand", "越南": "Vietnam", "新加坡": "Singapore", "菲律宾": "Philippines", "缅甸": "Myanmar", "柬埔寨": "Cambodia", "老挝": "Laos", "文莱": "Brunei", "新西兰": "New Zealand", "墨西哥": "Mexico", "智利": "Chile", "哥伦比亚": "Colombia", "秘鲁": "Peru", "乌拉圭": "Uruguay", "哥斯达黎加": "Costa Rica", "尼日利亚": "Nigeria", "肯尼亚": "Kenya", "埃及": "Egypt", "摩洛哥": "Morocco", "突尼斯": "Tunisia", "阿尔及利亚": "Algeria", "埃塞俄比亚": "Ethiopia", "坦桑尼亚": "Tanzania", "赞比亚": "Zambia", "津巴布韦": "Zimbabwe", "加纳": "Ghana", "塞内加尔": "Senegal", "纳米比亚": "Namibia", "博茨瓦纳": "Botswana", "毛里求斯": "Mauritius", "毛里塔尼亚": "Mauritania", "塞舌尔": "Seychelles", "哈萨克斯坦": "Kazakhstan", "乌兹别克斯坦": "Uzbekistan", "吉尔吉斯斯坦": "Kyrgyzstan", "塔吉克斯坦": "Tajikistan", "土库曼斯坦": "Turkmenistan", "伊朗": "Iran", "伊拉克": "Iraq", "叙利亚": "Syria", "黎巴嫩": "Lebanon", "约旦": "Jordan", "阿富汗": "Afghanistan", "巴基斯坦": "Pakistan", "孟加拉国": "Bangladesh", "尼泊尔": "Nepal", "斯里兰卡": "Sri Lanka", "马尔代夫": "Maldives", "不丹": "Bhutan", "蒙古": "Mongolia", "朝鲜": "North Korea", "古巴": "Cuba", "海地": "Haiti", "多米尼加共和国": "Dominican Republic", "多米尼克": "Dominica", "安提瓜和巴布达": "Antigua and Barbuda", "圣基茨和尼维斯": "Saint Kitts and Nevis", "圣卢西亚": "Saint Lucia", "圣文森特和格林纳丁斯": "Saint Vincent and the Grenadines", "巴巴多斯": "Barbados", "格林纳达": "Grenada", "伯利兹": "Belize", "危地马拉": "Guatemala", "洪都拉斯": "Honduras", "萨尔瓦多": "El Salvador", "尼加拉瓜": "Nicaragua", "巴拿马": "Panama", "厄瓜多尔": "Ecuador", "玻利维亚": "Bolivia", "巴拉圭": "Paraguay", "委内瑞拉": "Venezuela", "圭亚那": "Guyana", "苏里南": "Suriname", "安哥拉": "Angola", "布基纳法索": "Burkina Faso", "贝宁": "Benin", "多哥": "Togo", "尼日尔": "Niger", "马里": "Mali", "塞拉利昂": "Sierra Leone", "利比里亚": "Liberia", "几内亚": "Guinea", "几内亚比绍": "Guinea-Bissau", "冈比亚": "Gambia", "佛得角": "Cape Verde", "马达加斯加": "Madagascar", "科摩罗": "Comoros", "马拉维": "Malawi", "莫桑比克": "Mozambique", "布隆迪": "Burundi", "卢旺达": "Rwanda", "乌干达": "Uganda", "索马里": "Somalia", "吉布提": "Djibouti", "厄立特里亚": "Eritrea", "苏丹": "Sudan", "南苏丹": "South Sudan", "中非共和国": "Central African Republic", "喀麦隆": "Cameroon", "加蓬": "Gabon", "刚果": "Republic of the Congo", "刚果民主共和国": "Democratic Republic of the Congo", "乍得": "Chad", "赤道几内亚": "Equatorial Guinea", "圣多美和普林西比": "Sao Tome and Principe", "安道尔": "Andorra", "摩纳哥": "Monaco", "列支敦士登": "Liechtenstein", "圣马力诺": "San Marino", "梵蒂冈": "Vatican City", "马耳他": "Malta", "塞浦路斯": "Cyprus", "拉脱维亚": "Latvia", "立陶宛": "Lithuania", "爱沙尼亚": "Estonia", "摩尔多瓦": "Moldova", "黑山": "Montenegro", "北马其顿": "North Macedonia", "波斯尼亚和黑塞哥维那": "Bosnia and Herzegovina", "格鲁吉亚": "Georgia", "亚美尼亚": "Armenia", "阿塞拜疆": "Azerbaijan", "瑙鲁": "Nauru", "基里巴斯": "Kiribati", "图瓦卢": "Tuvalu", "萨摩亚": "Samoa", "汤加": "Tonga", "斐济": "Fiji", "巴布亚新几内亚": "Papua New Guinea", "所罗门群岛": "Solomon Islands", "瓦努阿图": "Vanuatu", "马绍尔群岛": "Marshall Islands", "密克罗尼西亚": "Micronesia", "帕劳": "Palau", "库克群岛": "Cook Islands", "纽埃": "Niue", "东帝汶": "Timor-Leste", "利比亚": "Libya", "也门": "Yemen", "文莱达鲁萨兰国": "Brunei", "刚果（共和国）": "Republic of the Congo", "斯威士兰": "Eswatini"
+    };
+
+    // ===== 数据处理函数 =====
+    function processData() {
+      var years = [], yearData = {};
+      rawData.forEach(function (item) {
+        var year = parseInt(item.发布时间.split('-')[0]);
+        if (years.indexOf(year) === -1) years.push(year);
+        years.sort(function (a, b) { return a - b; });
+        if (item.类型 !== '国家') return;
+        var countries = item.参与方.split(/[、，,]/);
+        countries.forEach(function (cn) {
+          cn = cn.trim();
+          if (!cn) return;
+          var en = countryNameMap[cn] || cn;
+          if (!yearData[year]) yearData[year] = {};
+          if (!yearData[year][en]) yearData[year][en] = { count: 0, list: [], cnName: cn };
+          var exists = yearData[year][en].list.some(function (i) { return i.name === item.名称; });
+          if (!exists) {
+            yearData[year][en].count++;
+            yearData[year][en].list.push({ name: item.名称, link: item.链接 });
+          }
+        });
+      });
+      var cumulative = {};
+      years.forEach(function (year) {
+        cumulative[year] = {};
+        years.forEach(function (p) {
+          if (p > year) return;
+          if (yearData[p]) {
+            Object.keys(yearData[p]).forEach(function (en) {
+              if (!cumulative[year][en]) cumulative[year][en] = { count: 0, list: [], cnName: yearData[p][en].cnName };
+              yearData[p][en].list.forEach(function (i) {
+                if (!cumulative[year][en].list.some(function (j) { return j.name === i.name; })) {
+                  cumulative[year][en].count++;
+                  cumulative[year][en].list.push(i);
+                }
+              });
+            });
+          }
+        });
+      });
+      return { years: years, data: cumulative };
+    }
+
+    // ===== 地图相关变量 =====
+    var result = processData(), years = result.years, data = result.data;
+    var mapChart = echarts.init(document.getElementById('map'));
+
+    // ===== 更新地图函数 =====
+    function updateMap(year) {
+      document.getElementById('current-year').textContent = year;
+      var yearData = data[year] || {}, mapData = [];
+      Object.keys(yearData).forEach(function (en) {
+        mapData.push({ name: en, value: yearData[en].count, list: yearData[en].list, cnName: yearData[en].cnName });
+      });
+      mapChart.setOption({
+        series: [{
+          type: 'map',
+          map: 'world',
+          data: mapData,
+          roam: true,
+          zoom: 1.2,
+          center: [30, 20],
+          label: { show: false },
+          itemStyle: {
+            areaColor: '#1e293b',
+            borderColor: 'rgba(255,255,255,0.1)',
+            borderWidth: 0.5
+          },
+          emphasis: {
+            itemStyle: {
+              borderColor: '#4fc3f7',
+              borderWidth: 2,
+              shadowBlur: 10,
+              shadowColor: 'rgba(79,195,247,0.5)'
+            }
+          }
+        }],
+        tooltip: {
+          trigger: 'item',
+          backgroundColor: 'rgba(15,23,42,0.95)',
+          borderColor: 'rgba(79,195,247,0.3)',
+          borderWidth: 1,
+          padding: [12, 16],
+          textStyle: { color: '#fff', fontSize: 13, lineHeight: 1.6 },
+          formatter: function (p) {
+            if (!p.value) return '<div style="font-weight:bold;">' + p.name + '</div><div style="color:#9ca3af;font-size:12px;">暂无参与数据</div>';
+            var html = '<div style="font-weight:bold;color:#4fc3f7;font-size:15px;">' + (p.data.cnName || p.name) + '</div>';
+            html += '<div style="color:#94a3b8;font-size:12px;">截止' + year + '年累计参与 <span style="color:#fbbf24;font-weight:bold;">' + p.value + '</span> 项倡议/宣言/框架</div>';
+            html += '<div style="border-top:1px solid rgba(255,255,255,0.1);margin-top:8px;padding-top:8px;">';
+            html += '<div style="color:#94a3b8;font-size:12px;margin-bottom:4px;">参与倡议列表：</div>';
+            p.data.list.forEach(function (i) { html += '<div style="font-size:12px;margin:2px 0;"><a href="' + i.link + '" target="_blank" style="color:#60a5fa;text-decoration:none;">• ' + i.name + '</a></div>'; });
+            html += '</div>';
+            return html;
+          },
+          extraCssText: 'box-shadow:0 4px 20px rgba(0,0,0,0.4);border-radius:8px;max-width:400px;'
+        },
+        visualMap: {
+          show: true,
+          type: 'continuous',
+          min: 1,
+          max: 10,
+          left: 'right',
+          top: 'center',
+          height: '60%',
+          calculable: true,
+          inRange: { color: ['#ffd700', '#ffa500', '#ff6347', '#dc143c'] },
+          textStyle: { color: 'rgba(255,255,255,0.7)', fontSize: 12 },
+          text: ['高', '低'],
+          itemWidth: 15,
+          itemHeight: 100
+        }
+      });
+    }
+
+    // ===== 卡片与地图联动函数 =====
+    function highlightCountries(initiativeItem) {
+      if (initiativeItem.类型 !== '国家') {
+        alert('该倡议为个人签署，无国家参与数据');
+        return;
+      }
+
+      var countries = initiativeItem.参与方.split(/[、，,]/).map(function (cn) {
+        var trimmed = cn.trim();
+        return countryNameMap[trimmed] || trimmed;
+      }).filter(function (c) { return c; });
+
+      if (countries.length === 0) {
+        alert('未找到有效的参与国家');
+        return;
+      }
+
+      var mapData = [];
+      var allCountries = {};
+      Object.keys(data).forEach(function (year) {
+        Object.keys(data[year]).forEach(function (en) {
+          if (!allCountries[en]) {
+            allCountries[en] = {
+              cnName: data[year][en].cnName,
+              count: data[year][en].count,
+              list: data[year][en].list
+            };
+          }
+        });
+      });
+
+      Object.keys(allCountries).forEach(function (en) {
+        var isParticipant = countries.indexOf(en) !== -1;
+        mapData.push({
+          name: en,
+          value: null,
+          isParticipant: isParticipant,
+          list: allCountries[en].list,
+          cnName: allCountries[en].cnName,
+          itemStyle: isParticipant ? {
+            areaColor: '#1e40af',
+            borderColor: '#60a5fa',
+            borderWidth: 2,
+            shadowBlur: 25,
+            shadowColor: 'rgba(96, 165, 250, 0.8)'
+          } : {
+            areaColor: '#1e293b',
+            borderColor: 'rgba(255,255,255,0.1)',
+            borderWidth: 0.5
+          }
+        });
+      });
+
+      mapChart.setOption({
+        visualMap: { show: false },
+        series: [{
+          type: 'map',
+          map: 'world',
+          data: mapData,
+          roam: true,
+          zoom: 1.5,
+          center: [100, 30],
+          label: { show: false },
+          itemStyle: {
+            areaColor: '#1e293b',
+            borderColor: 'rgba(255,255,255,0.1)',
+            borderWidth: 0.5
+          },
+          emphasis: {
+            itemStyle: {
+              borderColor: '#4fc3f7',
+              borderWidth: 2,
+              shadowBlur: 10,
+              shadowColor: 'rgba(79,195,247,0.5)'
+            }
+          }
+        }],
+        tooltip: {
+          trigger: 'item',
+          backgroundColor: 'rgba(15,23,42,0.95)',
+          borderColor: 'rgba(79,195,247,0.3)',
+          borderWidth: 1,
+          padding: [12, 16],
+          textStyle: { color: '#fff', fontSize: 13, lineHeight: 1.6 },
+          formatter: function (p) {
+            if (!p.data.isParticipant) return '<div style="font-weight:bold;">' + (p.data.cnName || p.name) + '</div><div style="color:#9ca3af;font-size:12px;">未参与该倡议</div>';
+            var html = '<div style="font-weight:bold;color:#4fc3f7;font-size:15px;">' + (p.data.cnName || p.name) + '</div>';
+            html += '<div style="color:#f87171;font-size:12px;">✓ 参与了「' + initiativeItem.名称 + '」</div>';
+            html += '<div style="color:#94a3b8;font-size:12px;margin-top:4px;">共参与 <span style="color:#fbbf24;font-weight:bold;">' + p.data.list.length + '</span> 项倡议</div>';
+            return html;
+          },
+          extraCssText: 'box-shadow:0 4px 20px rgba(0,0,0,0.4);border-radius:8px;max-width:400px;'
+        }
+      });
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ===== 渲染卡片函数 =====
+    function renderCards() {
+      var container = document.getElementById('cards-container');
+      container.innerHTML = '';
+
+      var calendarIcon = '<svg viewBox="0 0 24 24" class="w-4 h-4"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2z"/></svg>';
+      var organizationIcon = '<svg viewBox="0 0 24 24" class="w-4 h-4"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>';
+      var externalIcon = '<svg viewBox="0 0 24 24" class="w-4 h-4"><path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>';
+      var globeIcon = '<svg viewBox="0 0 24 24" class="w-4 h-4"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>';
+
+      rawData.forEach(function (item) {
+        var legalClass = item['法律约束力'] === '无' ? 'bg-[rgba(245,101,101,0.2)] text-[#F56565]' : 'bg-[#2D3748] text-[#A0AEC0]';
+        var legalText = item['法律约束力'] === '无' ? '无法律约束力' : '有法律约束力';
+
+        var card = document.createElement('div');
+        card.className = 'card bg-[#1A1F2E] border border-[#2D3748] rounded-lg overflow-hidden max-w-[360px] min-w-[280px]';
+        card.innerHTML = `
+          <div class="p-3 border-b border-[#2D3748] flex gap-2">
+            <div class="w-7 h-7 bg-[#4299E1] rounded flex items-center justify-center flex-shrink-0">
+              <span class="text-white font-bold text-xs">${item['序号']}</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-[#E2E8F0] text-base font-bold leading-tight">${item['名称']}</div>
+              <div class="text-[#A0AEC0] text-xs italic mt-0.5">${item['英文名']}</div>
+            </div>
+          </div>
+          <div class="p-3 flex flex-col flex-1">
+            <div class="flex items-center gap-3 flex-wrap mb-2">
+              <div class="flex items-center gap-1 text-[#A0AEC0] text-xs">
+                ${calendarIcon}<span>${item['发布时间'].split(' ')[0]}</span>
+              </div>
+              <div class="w-1 h-1 bg-[#A0AEC0] rounded-full"></div>
+              <div class="flex items-center gap-1 text-[#A0AEC0] text-xs">
+                ${organizationIcon}<span>${item['发布主体']}</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5 mb-3">
+              <span class="px-2 py-0.5 bg-[#2D3748] text-[#A0AEC0] text-xs rounded">地域范围: ${item['地域范围']}</span>
+              <span class="px-2 py-0.5 ${legalClass} text-xs rounded">法律约束力: ${legalText}</span>
+              <span class="px-2 py-0.5 bg-[#2D3748] text-[#A0AEC0] text-xs rounded">参与数量: ${item['签署/参与方数量']}</span>
+            </div>
+            <div class="mb-3 flex-1">
+              <div class="flex items-center gap-1.5 text-[#E2E8F0] text-xs font-semibold mb-1.5">
+                <div class="w-1 h-3 bg-[#4299E1] rounded"></div>
+                <span>核心原则</span>
+              </div>
+              <div class="text-[#A0AEC0] text-xs leading-relaxed principles-content">${item['核心原则']}</div>
+            </div>
+            <div class="flex gap-2 pt-3 border-t border-[#2D3748]">
+              <a href="${item['链接']}" target="_blank" class="flex-1 py-2 bg-[#4299E1] text-white text-xs font-semibold rounded flex items-center justify-center gap-1 hover:bg-[#3182CE] transition-colors">
+                ${externalIcon}查看详情
+              </a>
+              <button onclick="highlightCountries(rawData[${rawData.indexOf(item)}])" class="flex-1 py-2 bg-transparent text-[#A0AEC0] text-xs font-semibold rounded border border-[#2D3748] flex items-center justify-center gap-1 hover:border-[#4299E1] hover:text-[#4299E1] transition-colors">
+                ${globeIcon}国家参与
+              </button>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    // ===== 时间轴初始化 =====
+    function initTimeline() {
+      var slider = document.getElementById('year-slider');
+      slider.min = 0;
+      slider.max = years.length - 1;
+      slider.value = 0;
+      document.getElementById('year-min').textContent = years[0];
+      document.getElementById('year-max').textContent = years[years.length - 1];
+      var marks = document.getElementById('year-marks');
+      marks.innerHTML = '';
+      years.forEach(function (y) {
+        var span = document.createElement('span');
+        span.className = 'text-[rgba(255,255,255,0.5)] text-xs';
+        span.textContent = y;
+        marks.appendChild(span);
+      });
+      slider.addEventListener('input', function () {
+        updateMap(years[this.value]);
+      });
+    }
+
+    // ===== 加载地图数据 =====
+    function loadMap() {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', 'https://cdn.jsdelivr.net/gh/apache/echarts@5.5.0/test/data/map/json/world.json', true);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState === 4) {
+          if (xhr.status === 200) {
+            try {
+              var geoJson = JSON.parse(xhr.responseText);
+              if (geoJson && geoJson.type === 'FeatureCollection' && geoJson.features && geoJson.features.length > 0) {
+                echarts.registerMap('world', geoJson);
+                initTimeline();
+                updateMap(years[0]);
+                document.getElementById('loading').style.display = 'none';
+                renderCards();
+                return;
+              }
+            } catch (e) { }
+          }
+          createFallbackMap();
+        }
+      };
+      xhr.timeout = 10000;
+      xhr.ontimeout = createFallbackMap;
+      xhr.onerror = createFallbackMap;
+      xhr.send();
+    }
+
+    // ===== 创建备用地图 =====
+    function createFallbackMap() {
+      var features = [];
+      var bounds = {
+        "China": [[73, 18], [73, 53], [135, 53], [135, 18]],
+        "United States": [[-172, 18], [-172, 71], [-52, 71], [-52, 18]],
+        "Japan": [[129, 30], [129, 45], [146, 45], [146, 30]],
+        "South Korea": [[124, 33], [124, 38], [131, 38], [131, 33]],
+        "United Kingdom": [[-8, 49], [-8, 60], [2, 60], [2, 49]],
+        "France": [[-5, 41], [-5, 51], [9, 51], [9, 41]],
+        "Germany": [[5, 47], [5, 55], [15, 55], [15, 47]],
+        "Italy": [[6, 35], [6, 47], [18, 47], [18, 35]],
+        "Canada": [[-141, 41], [-141, 83], [-52, 83], [-52, 41]],
+        "Australia": [[112, -43], [112, -10], [153, -10], [153, -43]],
+        "Russia": [[20, 41], [20, 81], [179, 81], [179, 41]],
+        "India": [[68, 6], [68, 35], [97, 35], [97, 6]],
+        "Brazil": [[-74, -33], [-74, 5], [-34, 5], [-34, -33]],
+        "South Africa": [[16, -34], [16, -22], [32, -22], [32, -34]],
+        "Argentina": [[-73, -55], [-73, -21], [-53, -21], [-53, -55]],
+        "Spain": [[-9, 36], [-9, 44], [4, 44], [4, 36]],
+        "Mexico": [[-118, 14], [-118, 32], [-86, 32], [-86, 14]],
+        "Indonesia": [[95, -12], [95, 6], [141, 6], [141, -12]],
+        "Thailand": [[92, 5], [92, 21], [105, 21], [105, 5]],
+        "Vietnam": [[102, 8], [102, 23], [109, 23], [109, 8]],
+        "Saudi Arabia": [[34, 16], [34, 32], [56, 32], [56, 16]],
+        "Egypt": [[24, 22], [24, 32], [36, 32], [36, 22]],
+        "Nigeria": [[2, 4], [2, 14], [15, 14], [15, 4]],
+        "Turkey": [[26, 35], [26, 42], [45, 42], [45, 35]],
+        "Poland": [[14, 49], [14, 55], [24, 55], [24, 49]],
+        "Netherlands": [[3, 50], [3, 54], [7, 54], [7, 50]],
+        "Switzerland": [[5, 45], [5, 48], [10, 48], [10, 45]],
+        "Sweden": [[11, 55], [11, 69], [24, 69], [24, 55]],
+        "Norway": [[4, 57], [4, 71], [31, 71], [31, 57]],
+        "Denmark": [[8, 54], [8, 58], [16, 58], [16, 54]],
+        "Finland": [[19, 60], [19, 70], [31, 70], [31, 60]],
+        "Ireland": [[-10, 51], [-10, 55], [-5, 55], [-5, 51]],
+        "Israel": [[34, 29], [34, 33], [36, 33], [36, 29]],
+        "Iran": [[44, 24], [44, 39], [63, 39], [63, 24]],
+        "Pakistan": [[60, 23], [60, 37], [77, 37], [77, 23]],
+        "Malaysia": [[100, 1], [100, 7], [119, 7], [119, 1]],
+        "Philippines": [[116, 4], [116, 21], [127, 21], [127, 4]],
+        "Cambodia": [[102, 10], [102, 15], [108, 15], [108, 10]],
+        "Myanmar": [[92, 9], [92, 28], [101, 28], [101, 9]],
+        "Chile": [[-75, -56], [-75, -17], [-66, -17], [-66, -56]],
+        "Colombia": [[-79, 1], [-79, 12], [-67, 12], [-67, 1]],
+        "Peru": [[-81, -18], [-81, 2], [-68, 2], [-68, -18]],
+        "Morocco": [[-13, 21], [-13, 36], [-2, 36], [-2, 21]],
+        "Algeria": [[-8, 19], [-8, 37], [12, 37], [12, 19]],
+        "Ethiopia": [[33, 3], [33, 15], [48, 15], [48, 3]],
+        "Tanzania": [[29, -12], [29, -1], [40, -1], [40, -12]],
+        "Kazakhstan": [[45, 40], [45, 55], [87, 55], [87, 40]],
+        "Ukraine": [[22, 44], [22, 52], [40, 52], [40, 44]],
+        "United Arab Emirates": [[51, 22], [51, 26], [56, 26], [56, 22]],
+        "Bangladesh": [[88, 20], [88, 26], [92, 26], [92, 20]],
+        "Kyrgyzstan": [[69, 39], [69, 43], [80, 43], [80, 39]],
+        "Uzbekistan": [[56, 37], [56, 45], [74, 45], [74, 37]],
+        "Iraq": [[38, 29], [38, 37], [48, 37], [48, 29]],
+        "Afghanistan": [[60, 29], [60, 38], [75, 38], [75, 29]],
+        "Nepal": [[80, 26], [80, 30], [88, 30], [88, 26]],
+        "Sri Lanka": [[79, 5.5], [79, 9.5], [82, 9.5], [82, 5.5]],
+        "Mongolia": [[87, 41], [87, 52], [119, 52], [119, 41]],
+        "North Korea": [[124, 37], [124, 43], [130, 43], [130, 37]],
+        "Cuba": [[-84, 19], [-84, 23], [-74, 23], [-74, 19]],
+        "Panama": [[-82, 7], [-82, 10], [-77, 10], [-77, 7]],
+        "Venezuela": [[-73, 1], [-73, 12], [-60, 12], [-60, 1]],
+        "Angola": [[11, -18], [11, -5], [24, -5], [24, -18]],
+        "Kenya": [[33, -5], [33, 5], [42, 5], [42, -5]],
+        "Ghana": [[-3, 4], [-3, 12], [2, 12], [2, 4]],
+        "Senegal": [[-18, 12], [-18, 17], [-11, 17], [-11, 12]],
+        "Uganda": [[29, -1], [29, 4], [35, 4], [35, -1]],
+        "Somalia": [[42, -2], [42, 12], [51, 12], [51, -2]],
+        "Sudan": [[22, 8], [22, 22], [38, 22], [38, 8]],
+        "South Sudan": [[24, 4], [24, 10], [36, 10], [36, 4]],
+        "Cameroon": [[8, 2], [8, 13], [16, 13], [16, 2]],
+        "Malawi": [[33, -17], [33, -9], [36, -9], [36, -17]],
+        "Mozambique": [[30, -26], [30, -10], [41, -10], [41, -26]],
+        "Madagascar": [[43, -26], [43, -12], [51, -12], [51, -26]],
+        "Botswana": [[20, -26], [20, -18], [29, -18], [29, -26]],
+        "Namibia": [[11, -29], [11, -17], [20, -17], [20, -29]],
+        "Zambia": [[22, -18], [22, -8], [33, -8], [33, -18]],
+        "Romania": [[20, 43], [20, 48], [30, 48], [30, 43]],
+        "Bulgaria": [[22, 41], [22, 44], [28, 44], [28, 41]],
+        "Hungary": [[16, 45], [16, 49], [23, 49], [23, 45]],
+        "Czech Republic": [[12, 48], [12, 51], [18, 51], [18, 48]],
+        "Slovakia": [[17, 47], [17, 49], [23, 49], [23, 47]],
+        "Croatia": [[13, 44], [13, 47], [19, 47], [19, 44]],
+        "Slovenia": [[13, 45], [13, 47], [16, 47], [16, 45]],
+        "Serbia": [[18, 42], [18, 46], [23, 46], [23, 42]],
+        "Latvia": [[21, 56], [21, 58], [28, 58], [28, 56]],
+        "Lithuania": [[20, 54], [20, 56], [27, 56], [27, 54]],
+        "Estonia": [[22, 57], [22, 59], [28, 59], [28, 57]],
+        "Belarus": [[23, 50], [23, 56], [32, 56], [32, 50]],
+        "Moldova": [[26, 45], [26, 48], [30, 48], [30, 45]],
+        "Montenegro": [[18, 41], [18, 43], [20, 43], [20, 41]],
+        "North Macedonia": [[20, 40], [20, 42], [23, 42], [23, 40]],
+        "Bosnia and Herzegovina": [[15, 42], [15, 45], [19, 45], [19, 42]],
+        "Georgia": [[40, 41], [40, 44], [46, 44], [46, 41]],
+        "Armenia": [[43, 38], [43, 41], [47, 41], [47, 38]],
+        "Azerbaijan": [[44, 38], [44, 42], [50, 42], [50, 38]],
+        "Jordan": [[35, 30], [35, 33], [39, 33], [39, 30]],
+        "Lebanon": [[35.2, 33], [35.2, 34.5], [36.5, 34.5], [36.5, 33]],
+        "Syria": [[35, 32], [35, 37], [42, 37], [42, 32]],
+        "Qatar": [[50, 24], [50, 27], [52, 27], [52, 24]],
+        "Kuwait": [[46, 28], [46, 30], [48, 30], [48, 28]],
+        "Oman": [[52, 16], [52, 26], [60, 26], [60, 16]],
+        "Bahrain": [[50.2, 25.3], [50.2, 26.2], [50.8, 26.2], [50.8, 25.3]],
+        "New Zealand": [[166, -48], [166, -34], [178, -34], [178, -48]],
+        "Papua New Guinea": [[141, -10], [141, 2], [151, 2], [151, -10]],
+        "Fiji": [[175, -18], [175, -16], [178, -16], [178, -18]],
+        "Samoa": [[171, -14], [171, -11], [173, -11], [173, -14]],
+        "Tonga": [[173, -22], [173, -15], [177, -15], [177, -22]],
+        "Mexico": [[-118, 14], [-118, 32], [-86, 32], [-86, 14]],
+        "Ecuador": [[-81, -4], [-81, 2], [-75, 2], [-75, -4]],
+        "Bolivia": [[-70, -22], [-70, -9], [-58, -9], [-58, -22]],
+        "Paraguay": [[-62, -27], [-62, -19], [-55, -19], [-55, -27]],
+        "Uruguay": [[-58, -35], [-58, -30], [-53, -30], [-53, -35]],
+        "Costa Rica": [[-85, 8], [-85, 11], [-82, 11], [-82, 8]],
+        "Guatemala": [[-92, 14], [-92, 18], [-88, 18], [-88, 14]],
+        "Honduras": [[-89, 13], [-89, 17], [-83, 17], [-83, 13]],
+        "El Salvador": [[-89, 13], [-89, 14.5], [-87, 14.5], [-87, 13]],
+        "Nicaragua": [[-87, 10], [-87, 15], [-82, 15], [-82, 10]],
+        "Dominican Republic": [[-72, 17], [-72, 20], [-68, 20], [-68, 17]],
+        "Haiti": [[-74, 18], [-74, 20], [-72, 20], [-72, 18]],
+        "Cape Verde": [[-25, 14], [-25, 17], [-22, 17], [-22, 14]],
+        "Gambia": [[-17, 13], [-17, 14.5], [-13, 14.5], [-13, 13]],
+        "Guinea": [[-15, 7], [-15, 12], [-8, 12], [-8, 7]],
+        "Guinea-Bissau": [[-16, 11], [-16, 12.5], [-14, 12.5], [-14, 11]],
+        "Liberia": [[-11, 4], [-11, 8], [-7, 8], [-7, 4]],
+        "Sierra Leone": [[-13, 6], [-13, 10], [-10, 10], [-10, 6]],
+        "Mali": [[-12, 11], [-12, 25], [4, 25], [4, 11]],
+        "Niger": [[0, 11], [0, 23], [15, 23], [15, 11]],
+        "Burkina Faso": [[-5, 9], [-5, 15], [2, 15], [2, 9]],
+        "Benin": [[0, 6], [0, 12], [4, 12], [4, 6]],
+        "Togo": [[0, 6], [0, 11], [2, 11], [2, 6]],
+        "Central African Republic": [[14, 2], [14, 11], [28, 11], [28, 2]],
+        "Chad": [[14, 8], [14, 24], [24, 24], [24, 8]],
+        "Gabon": [[8, -1], [8, 3], [15, 3], [15, -1]],
+        "Republic of the Congo": [[11, -5], [11, 0], [19, 0], [19, -5]],
+        "Democratic Republic of the Congo": [[18, -13], [18, 6], [31, 6], [31, -13]],
+        "Equatorial Guinea": [[7, 2], [7, 3.5], [12, 3.5], [12, 2]],
+        "Sao Tome and Principe": [[6.5, 0], [6.5, 2], [7.5, 2], [7.5, 0]],
+        "Rwanda": [[29, -2], [29, -1], [31, -1], [31, -2]],
+        "Burundi": [[29, -4], [29, -2], [31, -2], [31, -4]],
+        "Djibouti": [[41, 11], [41, 13], [43, 13], [43, 11]],
+        "Eritrea": [[36, 12], [36, 18], [43, 18], [43, 12]],
+        "Lesotho": [[27, -30], [27, -28], [30, -28], [30, -30]],
+        "Swaziland": [[30, -28], [30, -26], [32, -26], [32, -28]],
+        "Zimbabwe": [[25, -23], [25, -15], [33, -15], [33, -23]],
+        "Andorra": [[1.2, 42.4], [1.2, 42.8], [1.8, 42.8], [1.8, 42.4]],
+        "Monaco": [[7.4, 43.7], [7.4, 43.8], [7.5, 43.8], [7.5, 43.7]],
+        "Liechtenstein": [[9.3, 47.0], [9.3, 47.2], [9.6, 47.2], [9.6, 47.0]],
+        "San Marino": [[12.4, 43.9], [12.4, 44.1], [12.6, 44.1], [12.6, 43.9]],
+        "Vatican City": [[12.4, 41.9], [12.4, 42.0], [12.5, 42.0], [12.5, 41.9]],
+        "Malta": [[14.1, 35.8], [14.1, 36.0], [14.6, 36.0], [14.6, 35.8]],
+        "Cyprus": [[32.2, 34.5], [32.2, 35.5], [34.0, 35.5], [34.0, 34.5]],
+        "Nauru": [[166.5, -0.5], [166.5, 0.5], [167.5, 0.5], [167.5, -0.5]],
+        "Kiribati": [[169, -2], [169, 2], [171, 2], [171, -2]],
+        "Tuvalu": [[176, -9], [176, -7], [179, -7], [179, -9]],
+        "Palau": [[131, 6], [131, 8], [134, 8], [134, 6]],
+        "Marshall Islands": [[160, 4], [160, 14], [172, 14], [172, 4]],
+        "Federated States of Micronesia": [[137, 1], [137, 11], [163, 11], [163, 1]],
+        "Solomon Islands": [[155, -12], [155, -8], [162, -8], [162, -12]],
+        "Vanuatu": [[166, -15], [166, -13], [171, -13], [171, -15]],
+        "Cook Islands": [[-162, -21], [-162, -19], [-157, -19], [-157, -21]],
+        "Niue": [[-169, -19], [-169, -18], [-167, -18], [-167, -19]],
+        "Timor-Leste": [[124, -10], [124, -8], [127, -8], [127, -10]],
+        "Libya": [[9, 19], [9, 33], [25, 33], [25, 19]],
+        "Yemen": [[42, 12], [42, 19], [55, 19], [55, 12]]
+      };
+      Object.keys(bounds).forEach(function (name) {
+        var b = bounds[name];
+        features.push({
+          type: 'Feature',
+          properties: { name: name },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[b[0][0], b[0][1]], [b[1][0], b[1][1]], [b[2][0], b[2][1]], [b[3][0], b[3][1]], [b[0][0], b[0][1]]]]
+          }
+        });
+      });
+      echarts.registerMap('world', { type: 'FeatureCollection', features: features });
+      initTimeline();
+      updateMap(years[0]);
+      document.getElementById('loading').style.display = 'none';
+      renderCards();
+    }
+
+    loadMap();
+    window.addEventListener('resize', function () { mapChart.resize(); });
+  </script>
+</body>
+
+</html>
